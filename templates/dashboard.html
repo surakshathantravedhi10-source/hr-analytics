@@ -1,0 +1,241 @@
+{% macro icon(name, size=16, class_name="") -%}
+  <svg {% if class_name %}class="{{ class_name }}"{% endif %} width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <use href="#icon-{{ name }}"></use>
+  </svg>
+{%- endmacro %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f5">
+  <meta name="description" content="Explore workforce, hiring, retention, and engagement in an interactive Python HR analytics dashboard with synthetic data.">
+  <title>PeoplePulse | HR Analytics Dashboard</title>
+  <link rel="icon" href="{{ url_for('static', filename='pulse.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+  {% include "icons.html" %}
+  <a href="#report" class="skip-link">Skip to report</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img src="{{ url_for('static', filename='pulse.svg') }}" alt="" width="36" height="36">
+        <span>People<span class="brand-accent">Pulse</span><small>HR Analytics</small></span>
+      </div>
+      <nav aria-label="Reports" class="primary-nav">
+        {% for id, item in views.items() %}
+          <a href="{{ report_url(view=id, sort=none, order=none, data=none) }}"{% if id == current_view %} aria-current="page"{% endif %}>
+            {{ icon(item.icon) }} {{ item.label }}
+          </a>
+        {% endfor %}
+      </nav>
+      <span class="demo-label"><span></span> Demo dataset</span>
+    </div>
+  </header>
+
+  <main class="workspace" id="report">
+    <section class="hero" aria-labelledby="main-title">
+      <div class="hero-copy">
+        <p class="eyebrow">{{ icon("activity", 15) }} People analytics</p>
+        <h1 id="main-title">{{ view.title }}</h1>
+        <p>{{ view.description }}</p>
+      </div>
+    </section>
+
+    <div class="report-toolbar">
+      <div>
+        <p class="section-kicker">Reporting period</p>
+        <h2>{{ range_label }}</h2>
+      </div>
+      <form class="filters" method="get" action="{{ url_for('dashboard') }}">
+        <input type="hidden" name="view" value="{{ current_view }}">
+        <input type="hidden" name="sort" value="{{ sort }}">
+        <input type="hidden" name="order" value="{{ order }}">
+        {% if show_data %}<input type="hidden" name="data" value="1">{% endif %}
+        <label class="filter">
+          {{ icon("building") }} <span class="sr-only">Department</span>
+          <select name="department" onchange="this.form.requestSubmit()">
+            {% for id, name in department_names.items() %}
+              <option value="{{ id }}"{% if id == department %} selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+          </select>
+          {{ icon("chevron", 14, "filter-chevron") }}
+        </label>
+        <label class="filter">
+          {{ icon("calendar") }} <span class="sr-only">Reporting period</span>
+          <select name="period" onchange="this.form.requestSubmit()">
+            {% for id, months in periods.items() %}
+              <option value="{{ id }}"{% if id == period %} selected{% endif %}>Last {{ months }} months</option>
+            {% endfor %}
+          </select>
+          {{ icon("chevron", 14, "filter-chevron") }}
+        </label>
+        <noscript><button class="export-button" type="submit">Apply filters</button></noscript>
+        <a class="export-button" aria-label="Export CSV" href="{{ url_for('export_csv', department=department, period=period) }}">
+          {{ icon("download", 17) }} <span class="export-label">Export </span>CSV
+        </a>
+      </form>
+    </div>
+
+    <section class="metrics-grid" aria-label="Key metrics">
+      {% for card in cards %}
+        <article class="metric-card">
+          <div class="metric-label">
+            <span class="metric-icon {{ card.tint }}">{{ icon(card.icon, 18) }}</span>
+            <h3>{{ card.label }}</h3>
+          </div>
+          <div class="metric-main">
+            <strong>{{ card.value }}{% if card.suffix %} <small>{{ card.suffix }}</small>{% endif %}</strong>
+            <svg class="sparkline" viewBox="-2 -3 78 33" aria-hidden="true">
+              <path d="{{ card.path }}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"/>
+              <circle cx="{{ card.endpoint[0] }}" cy="{{ card.endpoint[1] }}" r="2.5" fill="currentColor"/>
+            </svg>
+          </div>
+          <div class="metric-comparison">
+            <span class="delta {{ card.movement }}">
+              {% if card.movement != "flat" %}{{ icon(card.direction, 12) }}<span class="sr-only">{{ card.direction }} </span>{% endif %}
+              {{ card.delta }}
+            </span>
+            <span>vs prior {{ report.months }} months</span>
+          </div>
+        </article>
+      {% endfor %}
+    </section>
+
+    <div class="visuals-grid">
+      <section class="panel trend-panel" aria-labelledby="trend-title">
+        <div class="panel-heading">
+          <div><h2 id="trend-title">{{ view.chart }}</h2><p>{{ view.caption }}</p></div>
+          {% if show_data %}
+            <a class="text-button" href="{{ report_url(data=none) }}">Show chart</a>
+          {% else %}
+            <a class="text-button" href="{{ report_url(data='1') }}">View data</a>
+          {% endif %}
+        </div>
+        {% if show_data %}
+          <div class="trend-data">
+            <table>
+              <thead><tr><th scope="col">Month</th><th scope="col">{{ metrics[view.series].label }}</th></tr></thead>
+              <tbody>
+                {% for point in chart.points %}<tr><th scope="row">{{ point.date }}</th><td>{{ point.value }}</td></tr>{% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="chart" role="group" aria-label="{{ view.chart }}">
+            <div class="chart-y" aria-hidden="true">{% for tick in chart.ticks %}<span>{{ tick.label }}</span>{% endfor %}</div>
+            <div class="chart-plot">
+              <svg class="chart-graphic" viewBox="0 0 {{ chart.width }} {{ chart.height }}" preserveAspectRatio="none" aria-hidden="true">
+                <defs><linearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#4abb89" stop-opacity=".26"/>
+                  <stop offset="100%" stop-color="#4abb89" stop-opacity=".025"/>
+                </linearGradient></defs>
+                {% for tick in chart.ticks %}
+                  <line x1="0" x2="{{ chart.width }}" y1="{{ tick.y }}" y2="{{ tick.y }}" stroke="#e3eae5" vector-effect="non-scaling-stroke"{% if not loop.last %} stroke-dasharray="4 4"{% endif %}/>
+                {% endfor %}
+                <path d="{{ chart.path }} L{{ chart.width }},{{ chart.height }} L0,{{ chart.height }} Z" fill="url(#chart-fill)"/>
+                <path d="{{ chart.path }}" fill="none" stroke="#228361" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+              </svg>
+              {% for point in chart.points %}
+                <span class="chart-point{% if loop.first %} first-point{% elif loop.last %} last-point{% endif %}" role="img" tabindex="0"
+                      style="left: {{ point.left }}%; top: {{ point.top }}%"
+                      aria-label="{{ point.date }}, {{ point.value }}">
+                  <span class="chart-tooltip" aria-hidden="true">{{ point.date }} <strong>{{ point.value }}</strong></span>
+                </span>
+              {% endfor %}
+              <div class="chart-x" data-month-count="{{ chart.points | length }}" aria-hidden="true">
+                {% for point in chart.points %}
+                  <span{% if loop.index0 % 2 and not loop.last %} class="every-other"{% endif %} style="left: {{ point.left }}%">{{ point.month }}</span>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        {% endif %}
+      </section>
+
+      <section class="panel composition" aria-labelledby="composition-title">
+        <div class="panel-heading">
+          <div><h2 id="composition-title">Department mix</h2><p>Headcount by department</p></div>
+          {% if department != "all" %}<a class="text-button" href="{{ report_url(department='all') }}">Reset</a>{% endif %}
+        </div>
+        <div class="composition-body">
+          <div class="donut" aria-hidden="true" style="background: conic-gradient({{ stops }})">
+            <div><strong>{{ total }}</strong><span>Employees</span></div>
+          </div>
+          <ul class="department-legend" aria-label="Filter by department">
+            {% for team in mix %}
+              <li>
+                <a href="{{ report_url(department=team.id) }}"{% if department == team.id %} aria-current="true"{% endif %} title="{{ display('headcount', team.headcount) }} employees">
+                  <span class="department-dot" style="background-color: {{ team.color }}"></span>
+                  <span>{{ team.name }}</span><strong>{{ team.share }}%</strong>
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel department-panel" aria-labelledby="department-title">
+      <div class="panel-heading">
+        <div><h2 id="department-title">Department breakdown</h2><p>Compare workforce metrics across teams</p></div>
+        <span class="count-label">{{ teams | length }} {{ 'department' if teams | length == 1 else 'departments' }}</span>
+      </div>
+      <div class="table-scroll" role="region" aria-label="Department metrics table" tabindex="0">
+        <table>
+          <thead><tr>
+            {% for key in ('name',) + view.columns %}
+              {% set active = key == sort %}
+              {% set next_order = ('desc' if order == 'asc' else 'asc') if active else ('asc' if key == 'name' else 'desc') %}
+              <th scope="col"{% if active %} aria-sort="{{ 'ascending' if order == 'asc' else 'descending' }}"{% endif %}>
+                <a href="{{ report_url(sort=key, order=next_order) }}">
+                  {{ "Department" if key == "name" else metrics[key].label }}
+                  {{ icon(("up" if order == "asc" else "down") if active else "sort", 13) }}
+                </a>
+              </th>
+            {% endfor %}
+          </tr></thead>
+          <tbody>
+            {% for team in teams %}
+              <tr>
+                <th scope="row">
+                  <a class="team-name" href="{{ report_url(department=team.id) }}">
+                    <span class="team-icon" style="background-color: {{ team.tint }}; color: {{ team.color }}">{{ icon("building", 15) }}</span>
+                    {{ team.name }}
+                  </a>
+                </th>
+                {% for key in view.columns %}
+                  <td>{% if metrics[key].get("unit") == "pp" and key != "offer_acceptance" %}<span class="attrition-pill">{{ display(key, team[key]) }}</span>{% else %}{{ display(key, team[key]) }}{% if key == "time_to_fill" %} days{% endif %}{% endif %}</td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="page-footer">
+    <span>{{ icon("activity", 15) }} PeoplePulse <span class="footer-separator">·</span> Built with Python and OpenAI Codex</span>
+    <div>
+      <button class="text-button" type="button" onclick="document.getElementById('methodology').showModal()">{{ icon("help", 15) }} Methodology</button>
+      <a href="https://github.com/surakshathantravedhi10-source/hr-analytics" target="_blank" rel="noreferrer">{{ icon("repo", 15) }} Repository {{ icon("external", 13) }}</a>
+    </div>
+  </footer>
+  <dialog id="methodology" class="methodology" aria-labelledby="methodology-title">
+    <div class="panel-heading">
+      <h2 id="methodology-title">Data and methodology</h2>
+      <form method="dialog"><button class="icon-button" type="submit" aria-label="Close methodology">{{ icon("close", 21) }}</button></form>
+    </div>
+    <p>The portfolio demo uses a synthetic dataset of six departments from January 2024 through December 2025. Comparisons use the immediately preceding period of equal length.</p>
+    <dl>
+      <dt>Headcount</dt><dd>Active employees at period end. Monthly average headcount uses the mean of each month’s opening and closing counts.</dd>
+      <dt>Attrition</dt><dd>Departures divided by average headcount over the selected period. Voluntary attrition uses voluntary departures only.</dd>
+      <dt>Hiring</dt><dd>New employees who joined. Time to fill is weighted by hires, and offer acceptance divides accepted offers by offers made.</dd>
+      <dt>Engagement</dt><dd>Average survey score out of 100, weighted by response count.</dd>
+    </dl>
+    <p>Built with Python, Flask, and OpenAI Codex. The hero illustration was created with OpenAI ImageGen.</p>
+  </dialog>
+</body>
+</html>
