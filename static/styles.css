@@ -133,7 +133,8 @@ button, a, select { -webkit-tap-highlight-color: rgb(37 119 91 / .14); }
   line-height: 1.04;
   text-wrap: balance;
 }
-.hero-copy > p:last-child { color: #c8ded4; font-size: 15px; }
+.hero-description { color: #c8ded4; font-size: 15px; }
+.creator-credit { margin-top: 12px; color: #a4e0bd; font-size: 12px; font-weight: 720; }
 
 .report-toolbar { display: flex; justify-content: space-between; align-items: end; gap: 15px; margin: 25px 0 14px; }
 .section-kicker { color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .11em; text-transform: uppercase; }
@@ -378,7 +379,7 @@ td { color: #3b5147; font-variant-numeric: tabular-nums; }
   .workspace { padding-top: 15px; }
   .hero { min-height: 180px; border-radius: 13px; }
   .hero-copy { padding: 22px 19px; max-width: 380px; }
-  .hero-copy > p:last-child { font-size: 13px; }
+  .hero-description { font-size: 13px; }
   .hero::before { left: 22%; background-position: 74% 60%; }
   .hero::after { background: linear-gradient(90deg, #082724 0%, rgb(8 39 36 / .93) 32%, rgb(8 39 36 / .63) 62%, rgb(8 39 36 / .24) 100%); }
   .report-toolbar { flex-direction: column; align-items: stretch; gap: 11px; margin-top: 17px; }
